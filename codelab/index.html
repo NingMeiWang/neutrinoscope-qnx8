@@ -103,7 +103,7 @@ Server calls MsgReply(rcvid)    --> client becomes STATE_READY and resumes</pre>
         }
       },
       {
-        title: "Inspecting /proc/<pid>/as via DCMD_PROC_TIDSTATUS",
+        title: "Inspecting /proc/&lt;pid&gt;/as via DCMD_PROC_TIDSTATUS",
         kicker: "Chapter 03 · 10 min",
         body: `
           <p>Instead of scraping text output from <code>pidin</code>, QNX 8.0 exposes strongly typed C structs via <code>devctl()</code> on <code>/proc/&lt;pid&gt;/as</code>. This lets a lightweight C11 daemon capture exact wait targets in microseconds.</p>
