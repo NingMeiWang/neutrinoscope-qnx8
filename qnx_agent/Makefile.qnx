@@ -1,0 +1,30 @@
+# NeutrinoScope QNX SDP 8.0 Cross-Compilation Makefile
+# Requires sourcing qnxsdp-env.sh before running `make -f Makefile.qnx`
+# Targets: x86_64 (QEMU) and aarch64le (Raspberry Pi 5 / QEMU aarch64)
+
+ARCH ?= x86_64
+ifeq ($(ARCH),aarch64)
+  QCC_TARGET = gcc_ntoaarch64le
+else
+  QCC_TARGET = gcc_ntox86_64
+endif
+
+CC      = qcc
+CFLAGS  = -V$(QCC_TARGET) -O2 -Wall -Wextra -std=c11
+LDFLAGS = -lsocket
+
+BIN     = neutrinoscope_agent_$(ARCH)
+
+.PHONY: all clean host-dryrun
+
+all: $(BIN)
+
+$(BIN): neutrinoscope_agent.c
+	$(CC) $(CFLAGS) neutrinoscope_agent.c -o $(BIN) $(LDFLAGS)
+	@echo "[OK] Built QNX 8.0 binary: $(BIN)"
+
+host-dryrun:
+	cc -O2 -Wall -Wextra -std=c11 neutrinoscope_agent.c -o neutrinoscope_agent_host
+
+clean:
+	rm -f neutrinoscope_agent_x86_64 neutrinoscope_agent_aarch64 neutrinoscope_agent_host

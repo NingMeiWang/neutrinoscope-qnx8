@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QNX 8.0 Codelab — Building a Microkernel IPC Deadlock &amp; MCP Debugger in QEMU</title>
+  <style>
+    :root {
+      --paper: #f2eee5; --paper-2: #ebe6da; --card: #faf8f3;
+      --ink: #1b1915; --ink-2: #4b463d; --ink-3: #8a8375;
+      --rule: #ddd6c7; --accent: #1f4c8f; --warn: #ad3a22; --ok: #2c6a49;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Consolas, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-sans); line-height: 1.72; }
+    header {
+      position: sticky; top: 0; z-index: 10; height: 54px; padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--rule); background: rgba(242, 238, 229, 0.92); backdrop-filter: blur(8px);
+    }
+    .kicker { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-3); }
+    .layout { max-width: 1060px; margin: 0 auto; padding: 28px 20px 64px; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; }
+    nav { position: sticky; top: 76px; align-self: start; border-top: 1.5px solid var(--ink); padding-top: 12px; }
+    nav button {
+      width: 100%; text-align: left; border: none; background: transparent; color: var(--ink-2);
+      padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; display: flex; gap: 10px; align-items: baseline;
+    }
+    nav button.active { background: var(--ink); color: var(--paper); font-weight: 600; }
+    .step-num { font-family: var(--font-mono); font-size: 11px; opacity: 0.75; }
+    article { border: 1px solid var(--rule); border-radius: 20px; background: var(--card); padding: 30px 32px; }
+    h1 { margin: 6px 0 12px; font-family: var(--font-serif); font-size: 32px; line-height: 1.2; }
+    h2 { margin: 24px 0 8px; font-family: var(--font-serif); font-size: 21px; }
+    pre {
+      background: #14171d; color: #e8edf4; padding: 16px 18px; border-radius: 10px;
+      overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55;
+    }
+    code { font-family: var(--font-mono); font-size: 0.92em; }
+    .callout { border-left: 3px solid var(--accent); padding: 10px 16px; background: var(--paper-2); margin: 16px 0; font-size: 14px; }
+    .quiz { border-top: 1px dashed var(--rule); margin-top: 24px; padding-top: 16px; }
+    .quiz-opt { display: block; width: 100%; text-align: left; margin: 8px 0; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); cursor: pointer; font-size: 13.5px; }
+    .quiz-opt.correct { border-color: var(--ok); background: rgba(44, 106, 73, 0.12); font-weight: 600; }
+    .quiz-opt.wrong { border-color: var(--warn); background: rgba(173, 58, 34, 0.1); }
+    .pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--rule); }
+    .btn { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 8px 16px; border-radius: 999px; font-family: var(--font-mono); font-size: 11.5px; cursor: pointer; text-decoration: none; }
+    .btn-ghost { background: transparent; color: var(--ink); }
+    @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } nav { position: static; } article { padding: 20px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong style="font-family:var(--font-serif);">QNX 8.0 Interactive Codelab</strong>
+      <span class="kicker" style="margin-left:10px;">Best Codelab / Tutorial Entry · NeutrinoScope</span>
+    </div>
+    <a class="btn btn-ghost" href="/">← Live Dashboard</a>
+  </header>
+
+  <div class="layout">
+    <nav id="toc" aria-label="Codelab chapters"></nav>
+    <article id="chapterView"></article>
+  </div>
+
+  <script>
+    const CHAPTERS = [
+      {
+        title: "Boot QNX 8.0 in QEMU (Zero Hardware)",
+        kicker: "Chapter 01 · 5 min",
+        body: `
+          <p>You do not need a Raspberry Pi or automotive ECU to build deterministic RTOS tools. With the free non-commercial <strong>QNX Everywhere SDP 8.0</strong> Quick Start image, you can boot a genuine SMP QNX Neutrino 8.0 microkernel inside QEMU with TCP port forwarding for SSH and live IPC telemetry.</p>
+          <h2>1. Source QNX SDP 8.0 Environment</h2>
+          <pre>source ~/qnx800/qnxsdp-env.sh
+qcc -V   # verify gcc_ntox86_64 and gcc_ntoaarch64le targets</pre>
+          <h2>2. Launch QEMU with Host Telemetry Forwarding</h2>
+          <pre>qemu-system-x86_64 -smp 2 -m 2048 \\
+  -drive file=qnx800-qemu-x86_64.img,format=raw,if=ide \\
+  -netdev user,id=net0,hostfwd=tcp::2222-:22,hostfwd=tcp::9840-:9840 \\
+  -device e1000,netdev=net0 -nographic</pre>
+          <div class="callout"><strong>Why port 9840?</strong> Our QNX target daemon streams <code>/proc/&lt;pid&gt;/as</code> snapshots over TCP 9840 so the host MCP server and AI coding agents can query microkernel states without intrusive debugger halts.</div>
+        `,
+        quiz: {
+          q: "Which QEMU argument forwards guest telemetry port 9840 to localhost:9840 without requiring root privileges?",
+          opts: ["hostfwd=tcp::9840-:9840 on -netdev user", "-device virtio-gpu", "-enable-kvm"],
+          ans: 0
+        }
+      },
+      {
+        title: "QNX Microkernel Message-Passing (MsgSend / MsgReply)",
+        kicker: "Chapter 02 · 8 min",
+        body: `
+          <p>Unlike monolithic kernels, QNX Neutrino 8.0 isolates drivers, filesystems, and safety monitors into separate address spaces that communicate via synchronous kernel-mediated IPC: <code>ChannelCreate()</code>, <code>ConnectAttach()</code>, <code>MsgSend()</code>, <code>MsgReceive()</code>, and <code>MsgReply()</code>.</p>
+          <h2>Synchronous Call State Transitions</h2>
+          <pre>Client calls MsgSend(coid, ...)  --> enters STATE_SEND (waiting for server MsgReceive)
+Server calls MsgReceive(chid)   --> client transitions to STATE_REPLY
+Server calls MsgReply(rcvid)    --> client becomes STATE_READY and resumes</pre>
+          <div class="callout"><strong>Key Safety Trap:</strong> Because <code>MsgSend()</code> blocks until <code>MsgReply()</code>, any circular chain <code>A -> B -> C -> A</code> deadlocks all three processes permanently unless broken by non-blocking <code>MsgSendPulse()</code> or <code>TimerTimeout()</code>.</div>
+        `,
+        quiz: {
+          q: "When a QNX server has received a client's message via MsgReceive() but has not yet called MsgReply(), what microkernel state is the client thread in?",
+          opts: ["STATE_NANOSLEEP", "STATE_REPLY", "STATE_CONDVAR"],
+          ans: 1
+        }
+      },
+      {
+        title: "Inspecting /proc/<pid>/as via DCMD_PROC_TIDSTATUS",
+        kicker: "Chapter 03 · 10 min",
+        body: `
+          <p>Instead of scraping text output from <code>pidin</code>, QNX 8.0 exposes strongly typed C structs via <code>devctl()</code> on <code>/proc/&lt;pid&gt;/as</code>. This lets a lightweight C11 daemon capture exact wait targets in microseconds.</p>
+          <pre>int fd = open("/proc/4208/as", O_RDONLY);
+procfs_status st;
+memset(&st, 0, sizeof(st));
+st.tid = 1;
+while (devctl(fd, DCMD_PROC_TIDSTATUS, &st, sizeof(st), NULL) == EOK) {
+    if (st.state == STATE_SEND || st.state == STATE_REPLY) {
+        printf("tid=%d blocked on pid=%d chid=%d (prio=%d real=%d)\\n",
+               st.tid, st.blocked.connect.pid, st.blocked.connect.chid,
+               st.priority, st.real_priority);
+    }
+    st.tid++;
+}</pre>
+          <p>Notice <code>st.priority</code> (effective inherited priority) versus <code>st.real_priority</code> (base priority). Comparing these two fields reveals priority inheritance in action—or its dangerous absence!</p>
+        `,
+        quiz: {
+          q: "Which devctl command retrieves per-thread microkernel blocking state and IPC target PID/CHID on QNX 8.0?",
+          opts: ["DCMD_PROC_TIDSTATUS", "DCMD_FSYS_STAT", "IOCTL_GET_PID"],
+          ans: 0
+        }
+      },
+      {
+        title: "Cross-Compiling the C11 Agent with qcc",
+        kicker: "Chapter 04 · 6 min",
+        body: `
+          <p>Compile <code>qnx_agent/neutrinoscope_agent.c</code> for either QEMU <code>x86_64</code> or Raspberry Pi 5 <code>aarch64le</code> using our provided <code>Makefile.qnx</code>:</p>
+          <pre>cd qnx_agent
+make -f Makefile.qnx ARCH=x86_64
+scp -P 2222 neutrinoscope_agent_x86_64 root@127.0.0.1:/tmp/
+ssh -p 2222 root@127.0.0.1 "/tmp/neutrinoscope_agent_x86_64 9840 &"</pre>
+          <p>Verify the live JSON stream directly from your host machine:</p>
+          <pre>nc 127.0.0.1 9840 | jq '.threads | length'</pre>
+        `,
+        quiz: {
+          q: "Which linker flag is required on QNX Neutrino 8.0 when compiling BSD socket code with qcc?",
+          opts: ["-lsocket", "-lwininet", "-lpthreads_win"],
+          ans: 0
+        }
+      },
+      {
+        title: "Detecting Deadlocks & Priority Inversions Graphically",
+        kicker: "Chapter 05 · 8 min",
+        body: `
+          <p>Every blocked thread yields a directed wait edge <code>(waiter_pid -> target_pid:chid)</code>. Our host engine runs deterministic DFS cycle detection to find circular <code>MsgSend</code> deadlocks, and checks whether any mid-priority <code>SCHED_FIFO</code> thread preempts a lower-priority holder blocking a higher-priority real-time task.</p>
+          <pre># Run the live dashboard connected to QEMU (or built-in fault simulator)
+python mcp_server/neutrinoscope_mcp.py --http --port 3382 --qnx-host 127.0.0.1 --qnx-port 9840</pre>
+          <div class="callout"><strong>Real-Time Rule of Thumb:</strong> Always initialize mutexes with <code>PTHREAD_PRIO_INHERIT</code> and avoid <code>_NTO_CHF_FIXED_PRIORITY</code> on critical QNX server channels unless explicitly designing a priority ceiling barrier.</div>
+        `,
+        quiz: {
+          q: "How do you break a circular synchronous MsgSend() dependency without redesigning your entire process graph?",
+          opts: ["Replace the back-edge with non-blocking MsgSendPulse() and arm TimerTimeout()", "Add sleep(10) before every MsgSend", "Disable the QNX scheduler"],
+          ans: 0
+        }
+      },
+      {
+        title: "Connecting AI Coding Agents via Model Context Protocol (MCP)",
+        kicker: "Chapter 06 · 6 min",
+        body: `
+          <p>NeutrinoScope exposes 6 typed MCP tools over standard JSON-RPC 2.0 <code>stdio</code> so Claude Desktop, Cursor, or Antigravity can inspect a live QNX 8.0 target and draft verified C11 fixes:</p>
+          <pre>{
+  "mcpServers": {
+    "neutrinoscope-qnx8": {
+      "command": "python",
+      "args": ["mcp_server/neutrinoscope_mcp.py", "--mcp", "--qnx-host", "127.0.0.1", "--qnx-port", "9840"]
+    }
+  }
+}</pre>
+          <p>Once wired, simply ask your AI assistant: <em>"Run qnx_detect_deadlocks and qnx_diagnose_priority_inversion on my QEMU target, then call qnx_generate_fix_patch."</em></p>
+        `,
+        quiz: {
+          q: "Which transport does NeutrinoScope's MCP server use to integrate natively with IDE coding agents?",
+          opts: ["JSON-RPC 2.0 over stdio (plus HTTP /api/mcp/rpc)", "FTP passive mode", "SNMP traps"],
+          ans: 0
+        }
+      }
+    ];
+
+    let idx = 0;
+    function render() {
+      document.getElementById('toc').innerHTML = CHAPTERS.map((c, i) => `
+        <button type="button" class="${i === idx ? 'active' : ''}" onclick="go(${i})">
+          <span class="step-num">0${i + 1}</span><span>${c.title}</span>
+        </button>
+      `).join('');
+      const ch = CHAPTERS[idx];
+      document.getElementById('chapterView').innerHTML = `
+        <div class="kicker">${ch.kicker}</div>
+        <h1>${ch.title}</h1>
+        ${ch.body}
+        <div class="quiz">
+          <div class="kicker">Knowledge Check</div>
+          <p style="margin:6px 0 10px;font-weight:600;">${ch.quiz.q}</p>
+          ${ch.quiz.opts.map((o, oi) => `<button type="button" class="quiz-opt" onclick="checkQuiz(this, ${oi === ch.quiz.ans})">${o}</button>`).join('')}
+        </div>
+        <div class="pager">
+          <button type="button" class="btn btn-ghost" ${idx === 0 ? 'disabled' : ''} onclick="go(${idx - 1})">← Previous</button>
+          <span class="kicker" style="align-self:center;">Chapter 0${idx + 1} / 0${CHAPTERS.length}</span>
+          <button type="button" class="btn" ${idx === CHAPTERS.length - 1 ? 'disabled' : ''} onclick="go(${idx + 1})">Next Chapter →</button>
+        </div>
+      `;
+    }
+    window.go = function(n) { if (n >= 0 && n < CHAPTERS.length) { idx = n; render(); window.scrollTo(0, 0); } };
+    window.checkQuiz = function(btn, ok) {
+      btn.parentElement.querySelectorAll('.quiz-opt').forEach(b => b.classList.remove('correct', 'wrong'));
+      btn.classList.add(ok ? 'correct' : 'wrong');
+    };
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeutrinoScope — QNX 8.0 Microkernel IPC &amp; MCP Telemetry Workbench</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('ns-theme');
+        if (saved === 'light') document.documentElement.classList.remove('dark');
+        else if (saved === 'dark') document.documentElement.classList.add('dark');
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    /* Editorial Formula B: Precision Technical Lab x Graphite Darkroom */
+    :root {
+      color-scheme: light;
+      --tp-paper: #f3f4f6;
+      --tp-paper-2: #e9ecf0;
+      --tp-card: #fcfcfd;
+      --tp-ink: #11141a;
+      --tp-ink-2: #414856;
+      --tp-ink-3: #7b8494;
+      --tp-rule: #d8dde6;
+      --tp-rule-2: #bec6d4;
+      --tp-accent-a: #1d4ed8;
+      --tp-accent-b: #c2410c;
+      --tp-mark: #fde047;
+      --tp-truth: #0f766e;
+      --tp-doubt: #b45309;
+      --tp-verdict: #0f172a;
+      --tp-verdict-ink: #f8fafc;
+      --tp-verdict-accent: #38bdf8;
+      --tp-spectrum: linear-gradient(90deg, #1d4ed8 0%, #0d9488 50%, #f59e0b 100%);
+      --tp-shadow: 0 1px 0 rgba(15, 23, 42, 0.04), 0 12px 28px -16px rgba(15, 23, 42, 0.18);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --font-num: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas, monospace;
+    }
+    .dark {
+      color-scheme: dark;
+      --tp-paper: #0b0e13;
+      --tp-paper-2: #10141c;
+      --tp-card: #151a24;
+      --tp-ink: #eef2f7;
+      --tp-ink-2: #a9b3c4;
+      --tp-ink-3: #6c7688;
+      --tp-rule: #232a38;
+      --tp-rule-2: #343e52;
+      --tp-accent-a: #60a5fa;
+      --tp-accent-b: #fb923c;
+      --tp-mark: #eab308;
+      --tp-truth: #2dd4bf;
+      --tp-doubt: #fbbf24;
+      --tp-verdict: #eef2f7;
+      --tp-verdict-ink: #0f172a;
+      --tp-verdict-accent: #1d4ed8;
+      --tp-shadow: 0 1px 0 rgba(255, 255, 255, 0.04), 0 18px 40px -20px rgba(0, 0, 0, 0.85);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--tp-paper); color: var(--tp-ink);
+      font-family: var(--font-sans); overflow-x: hidden;
+    }
+    .masthead {
+      position: sticky; top: 0; z-index: 20; height: 56px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px; border-bottom: 1px solid var(--tp-rule);
+      background: color-mix(in oklab, var(--tp-paper) 88%, transparent);
+      backdrop-filter: blur(10px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 28px; height: 28px; border: 1.5px solid var(--tp-accent-a);
+      border-radius: 6px; display: grid; place-items: center;
+      font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--tp-accent-a);
+    }
+    .brand-title { font-family: var(--font-serif); font-size: 17px; font-weight: 700; }
+    .kicker {
+      font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.15em;
+      text-transform: uppercase; color: var(--tp-ink-3);
+    }
+    .btn-ghost {
+      border: 1px solid var(--tp-rule-2); background: transparent; color: var(--tp-ink);
+      font-family: var(--font-mono); font-size: 11px; padding: 6px 12px;
+      border-radius: 999px; cursor: pointer; text-decoration: none;
+    }
+    .btn-ghost:hover { border-color: var(--tp-ink); background: var(--tp-paper-2); }
+    .btn-solid {
+      border: 1px solid var(--tp-ink); background: var(--tp-ink); color: var(--tp-paper);
+      font-family: var(--font-mono); font-size: 11px; padding: 6px 14px;
+      border-radius: 999px; cursor: pointer; font-weight: 700; text-decoration: none;
+    }
+    .shell { max-width: 1040px; margin: 0 auto; padding: 26px 20px 56px; }
+    h1 {
+      margin: 6px 0 10px; font-family: var(--font-serif);
+      font-size: clamp(28px, 4vw, 40px); line-height: 1.15; letter-spacing: -0.02em;
+    }
+    .scenario-bar {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px; margin: 20px 0;
+    }
+    .scen-card {
+      text-align: left; padding: 12px 14px; border-radius: 14px;
+      border: 1px solid var(--tp-rule); background: var(--tp-card); color: var(--tp-ink);
+      cursor: pointer; transition: transform 0.18s ease;
+    }
+    .scen-card:hover { border-color: var(--tp-rule-2); }
+    .scen-card.active {
+      background: var(--tp-ink); color: var(--tp-paper); border-color: var(--tp-ink);
+      transform: translateY(-2px); box-shadow: var(--tp-shadow);
+    }
+    .scen-card.active .kicker { color: inherit; opacity: 0.7; }
+    .scen-name { font-size: 13px; font-weight: 600; margin-top: 4px; line-height: 1.35; }
+    .strip {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--tp-rule); border-bottom: 1px solid var(--tp-rule);
+      padding: 12px 0; margin-bottom: 24px; gap: 12px;
+    }
+    .metric-val { font-family: var(--font-num); font-size: 26px; font-variant-numeric: tabular-nums; }
+    .c-crit { color: var(--tp-accent-b); }
+    .c-ok { color: var(--tp-truth); }
+    .c-warn { color: var(--tp-doubt); }
+    .panel {
+      border: 1px solid var(--tp-rule); border-radius: 20px; background: var(--tp-card);
+      box-shadow: var(--tp-shadow); overflow: hidden; margin-bottom: 22px;
+    }
+    .panel-head {
+      padding: 14px 20px; border-bottom: 1px solid var(--tp-rule);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .panel-title { font-family: var(--font-serif); font-size: 18px; font-weight: 700; margin: 0; }
+    .graph-stage { padding: 16px; background: var(--tp-paper-2); }
+    svg.ipc-svg { width: 100%; height: 310px; display: block; }
+    table.t-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-family: var(--font-mono); }
+    table.t-table th, table.t-table td {
+      padding: 10px 14px; border-bottom: 1px solid var(--tp-rule); text-align: left;
+      font-variant-numeric: tabular-nums;
+    }
+    table.t-table th { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tp-ink-3); }
+    .state-tag { font-weight: 700; }
+    .state-SEND, .state-REPLY, .state-MUTEX { color: var(--tp-accent-b); }
+    .state-RECEIVE, .state-READY, .state-RUNNING { color: var(--tp-truth); }
+    .mcp-grid { display: grid; grid-template-columns: 260px minmax(0, 1fr); }
+    .mcp-list { border-right: 1px solid var(--tp-rule); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .mcp-btn {
+      text-align: left; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid transparent; background: transparent; color: var(--tp-ink);
+      font-family: var(--font-mono); font-size: 11.5px; cursor: pointer;
+    }
+    .mcp-btn:hover { background: var(--tp-paper-2); }
+    .mcp-btn.active { background: var(--tp-ink); color: var(--tp-paper); }
+    pre.code-out {
+      margin: 0; padding: 16px; font-family: var(--font-mono); font-size: 12px;
+      line-height: 1.55; overflow-x: auto; color: var(--tp-ink-2); max-height: 300px;
+    }
+    .verdict {
+      border-radius: 20px; background: var(--tp-verdict); color: var(--tp-verdict-ink);
+      overflow: hidden; box-shadow: var(--tp-shadow);
+    }
+    .verdict-bar { height: 3px; background: var(--tp-spectrum); }
+    .verdict-body { padding: 22px 24px; }
+    .verdict-h { margin: 8px 0 8px; font-family: var(--font-serif); font-size: 25px; line-height: 1.25; }
+    .verdict-p { margin: 0 0 14px; font-size: 14px; opacity: 0.85; line-height: 1.55; }
+    .verdict-code {
+      margin: 0; padding: 14px 16px; border-radius: 10px;
+      background: rgba(127, 127, 127, 0.14); font-family: var(--font-mono);
+      font-size: 12px; line-height: 1.55; overflow-x: auto;
+    }
+    @media (max-width: 820px) {
+      .scenario-bar, .strip { grid-template-columns: repeat(2, 1fr); }
+      .mcp-grid { grid-template-columns: 1fr; }
+      .mcp-list { border-right: none; border-bottom: 1px solid var(--tp-rule); }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand">
+      <div class="brand-icon">Q8</div>
+      <div>
+        <div class="brand-title">NeutrinoScope</div>
+        <div class="kicker">QNX Neutrino 8.0 Microkernel IPC &amp; MCP Diagnostics</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <a class="btn-ghost" href="/codelab/">Open 6-Chapter Codelab</a>
+      <button class="btn-solid" id="themeBtn" type="button">LIGHT / DARK</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="kicker">Target: <span id="targetLabel">qnx-neutrino-8.0 (QEMU x86_64)</span></div>
+    <h1>Microkernel IPC Dependency &amp; Real-Time Fault Inspector</h1>
+
+    <section class="scenario-bar" id="scenarioBar" role="radiogroup" aria-label="Telemetry scenarios"></section>
+
+    <section class="strip">
+      <div><div class="kicker">Kernel Status</div><div class="metric-val" id="mStatus">—</div></div>
+      <div><div class="kicker">Deadlock Cycles</div><div class="metric-val" id="mCycles">—</div></div>
+      <div><div class="kicker">Priority Inversions</div><div class="metric-val" id="mInversions">—</div></div>
+      <div><div class="kicker">Pulse Queue Depth</div><div class="metric-val" id="mPulses">—</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">01 · Live Message-Passing Topology (<code>STATE_SEND / REPLY / MUTEX</code>)</h2>
+        <span class="kicker" id="graphNote">Polling /proc/&lt;pid&gt;/as</span>
+      </div>
+      <div class="graph-stage">
+        <svg class="ipc-svg" id="ipcSvg" viewBox="0 0 960 310" role="img" aria-label="QNX IPC dependency graph"></svg>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">02 · Kernel Thread Schedule &amp; Blocking Table (<code>DCMD_PROC_TIDSTATUS</code>)</h2>
+        <span class="kicker" id="threadCount">0 threads</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="t-table">
+          <thead>
+            <tr>
+              <th>PID:TID</th><th>Process</th><th>State</th><th>Prio / Real</th><th>Policy</th><th>Blocked Target</th><th>CPU (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="threadBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">03 · Live Model Context Protocol (MCP) JSON-RPC Tool Console</h2>
+        <span class="kicker">POST /api/mcp/rpc · stdio ready</span>
+      </div>
+      <div class="mcp-grid">
+        <div class="mcp-list" id="mcpTools"></div>
+        <pre class="code-out" id="mcpOut">Select an MCP tool on the left to execute a live JSON-RPC 2.0 inspection call...</pre>
+      </div>
+    </section>
+
+    <section class="verdict" aria-live="polite">
+      <div class="verdict-bar"></div>
+      <div class="verdict-body">
+        <div class="kicker" style="color:inherit;opacity:0.72;" id="vCat">DIAGNOSTIC VERDICT</div>
+        <h2 class="verdict-h" id="vHead">Loading microkernel telemetry...</h2>
+        <p class="verdict-p" id="vCause"></p>
+        <pre class="verdict-code" id="vPatch"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SCEN_META = [
+      { id: 'ipc_deadlock', tag: 'FAULT 01', name: 'Circular MsgSend Deadlock' },
+      { id: 'priority_inversion', tag: 'FAULT 02', name: 'RT Priority Inversion' },
+      { id: 'pulse_storm', tag: 'FAULT 03', name: 'ISR Pulse Queue Storm' },
+      { id: 'healthy_adas', tag: 'BASELINE', name: 'Healthy ADAS Microkernel' }
+    ];
+    const MCP_NAMES = [
+      'qnx_detect_deadlocks',
+      'qnx_diagnose_priority_inversion',
+      'qnx_inspect_ipc_graph',
+      'qnx_list_processes',
+      'qnx_generate_fix_patch'
+    ];
+    let currentScenario = 'ipc_deadlock';
+    let currentTool = 'qnx_detect_deadlocks';
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function renderGraph(report) {
+      const svg = document.getElementById('ipcSvg');
+      const nodes = report.ipc_graph.nodes.filter(n => n.pid !== 1);
+      const edges = report.ipc_graph.edges;
+      const cyclePids = new Set();
+      (report.deadlocks.cycles || []).forEach(c => c.forEach(e => { cyclePids.add(e.from_pid); cyclePids.add(e.to_pid); }));
+
+      const cx = 480, cy = 155, rx = 340, ry = 108;
+      const pos = {};
+      nodes.forEach((n, i) => {
+        const ang = (Math.PI * 2 * i) / Math.max(1, nodes.length) - Math.PI / 2;
+        pos[n.pid] = { x: cx + rx * Math.cos(ang), y: cy + ry * Math.sin(ang), node: n };
+      });
+
+      let html = '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--tp-accent-a)"/></marker><marker id="arr-crit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--tp-accent-b)"/></marker></defs>';
+
+      edges.forEach(e => {
+        const a = pos[e.from_pid], b = pos[e.to_pid];
+        if (!a || !b) return;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const x1 = a.x + (dx / len) * 62, y1 = a.y + (dy / len) * 26;
+        const x2 = b.x - (dx / len) * 66, y2 = b.y - (dy / len) * 28;
+        const isCrit = cyclePids.has(e.from_pid) && cyclePids.has(e.to_pid);
+        const col = isCrit ? 'var(--tp-accent-b)' : 'var(--tp-accent-a)';
+        html += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${isCrit ? 2.8 : 1.8}" stroke-dasharray="${e.state === 'MUTEX' ? '5 4' : ''}" marker-end="url(#${isCrit ? 'arr-crit' : 'arr'})"/>`;
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - 6;
+        html += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" fill="${col}" font-family="var(--font-mono)" font-size="10.5">${esc(e.state)} ch:${e.to_chid}</text>`;
+      });
+
+      nodes.forEach(n => {
+        const p = pos[n.pid];
+        const isCrit = cyclePids.has(n.pid);
+        html += `<g transform="translate(${(p.x - 74).toFixed(1)},${(p.y - 24).toFixed(1)})">`;
+        html += `<rect width="148" height="48" rx="8" fill="var(--tp-card)" stroke="${isCrit ? 'var(--tp-accent-b)' : 'var(--tp-rule-2)'}" stroke-width="${isCrit ? 2 : 1.2}"/>`;
+        html += `<text x="74" y="20" text-anchor="middle" fill="var(--tp-ink)" font-family="var(--font-mono)" font-size="11.5" font-weight="700">${esc(n.process)}</text>`;
+        html += `<text x="74" y="36" text-anchor="middle" fill="var(--tp-ink-3)" font-family="var(--font-mono)" font-size="10">pid ${n.pid} · prio ${n.max_priority}</text>`;
+        html += '</g>';
+      });
+      svg.innerHTML = html;
+    }
+
+    async function callMcp(toolName) {
+      currentTool = toolName;
+      renderMcpButtons();
+      const resp = await fetch('/api/mcp/rpc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name: toolName, arguments: {} } })
+      });
+      const data = await resp.json();
+      document.getElementById('mcpOut').textContent = JSON.stringify(data, null, 2);
+    }
+
+    function renderMcpButtons() {
+      const box = document.getElementById('mcpTools');
+      box.innerHTML = MCP_NAMES.map(n => `<button type="button" class="mcp-btn ${n === currentTool ? 'active' : ''}" data-tool="${n}">${n}()</button>`).join('');
+      box.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => callMcp(btn.dataset.tool)));
+    }
+
+    function renderScenarioBar() {
+      const bar = document.getElementById('scenarioBar');
+      bar.innerHTML = SCEN_META.map(s => `<button type="button" role="radio" aria-checked="${s.id === currentScenario}" class="scen-card ${s.id === currentScenario ? 'active' : ''}" data-scen="${s.id}"><div class="kicker">${s.tag}</div><div class="scen-name">${s.name}</div></button>`).join('');
+      bar.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => loadScenario(btn.dataset.scen)));
+    }
+
+    async function loadScenario(scen) {
+      currentScenario = scen;
+      renderScenarioBar();
+      const resp = await fetch('/api/report?scenario=' + encodeURIComponent(scen));
+      const report = await resp.json();
+      document.getElementById('targetLabel').textContent = `${report.snapshot.target} · ${report.snapshot.source}`;
+
+      const hasCrit = report.deadlocks.deadlock_detected || report.priority_inversion.severity === 'CRITICAL';
+      const stEl = document.getElementById('mStatus');
+      stEl.textContent = hasCrit ? 'CRITICAL' : 'NOMINAL';
+      stEl.className = 'metric-val ' + (hasCrit ? 'c-crit' : 'c-ok');
+
+      const cyEl = document.getElementById('mCycles');
+      cyEl.textContent = report.deadlocks.cycle_count;
+      cyEl.className = 'metric-val ' + (report.deadlocks.cycle_count > 0 ? 'c-crit' : 'c-ok');
+
+      const invEl = document.getElementById('mInversions');
+      invEl.textContent = report.priority_inversion.findings.length;
+      invEl.className = 'metric-val ' + (report.priority_inversion.findings.length > 0 ? 'c-warn' : 'c-ok');
+
+      const pEl = document.getElementById('mPulses');
+      pEl.textContent = report.priority_inversion.pulse_queue_depth;
+      pEl.className = 'metric-val ' + (report.priority_inversion.pulse_storm_detected ? 'c-crit' : '');
+
+      renderGraph(report);
+
+      document.getElementById('threadCount').textContent = `${report.snapshot.threads.length} active threads`;
+      document.getElementById('threadBody').innerHTML = report.snapshot.threads.map(t => `
+        <tr>
+          <td>${t.pid}:${t.tid}</td>
+          <td><strong>${esc(t.process)}</strong></td>
+          <td><span class="state-tag state-${esc(t.state)}">${esc(t.state)}</span></td>
+          <td>${t.priority} / ${t.real_priority}</td>
+          <td>${esc(t.policy)}</td>
+          <td>${t.blocked_pid > 0 ? `pid ${t.blocked_pid} (chid ${t.blocked_chid})` : (t.blocked_chid > 0 ? `listen chid ${t.blocked_chid}` : '—')}</td>
+          <td>${Number(t.cpu_ms).toFixed(1)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('vCat').textContent = `VERDICT · ${report.remediation.category}`;
+      document.getElementById('vHead').textContent = report.remediation.headline;
+      document.getElementById('vCause').textContent = report.remediation.root_cause;
+      document.getElementById('vPatch').textContent = report.remediation.c_patch;
+
+      callMcp(currentTool);
+    }
+
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('ns-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light'); } catch (e) {}
+    });
+
+    loadScenario(currentScenario);
+  </script>
+</body>
+</html>
